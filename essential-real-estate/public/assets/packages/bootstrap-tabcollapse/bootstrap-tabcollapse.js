@@ -27,17 +27,22 @@
         accordionClass: 'visible-xs',
         tabsClass: 'hidden-xs',
         accordionTemplate: function(heading, groupId, parentId, active) {
-            return  '<div class="card">' +
+            // Build the markup from a static string and set dynamic values via attr()/toggleClass()
+            // so ids coming from the DOM can never be parsed as HTML.
+            var $panel = $('<div class="card">' +
                     '   <div class="card-header">' +
                     '      <h5 class="card-title m-0">' +
                     '      </h5>' +
                     '   </div>' +
-                    '   <div data-parent="#'+ parentId +'" id="' + groupId + '" class="collapse ' + (active ? 'show' : '') + '">' +
+                    '   <div class="collapse">' +
                     '       <div class="card-body js-tabcollapse-panel-body">' +
                     '       </div>' +
                     '   </div>' +
-                    '</div>'
-
+                    '</div>');
+            $panel.children('.collapse')
+                .attr({'data-parent': '#' + parentId, 'id': groupId})
+                .toggleClass('show', !!active);
+            return $panel;
         }
     };
 
@@ -189,7 +194,7 @@
         var srcId = this.$tabs.attr('id'),
             accordionId = (srcId ? srcId : randomString()) + '-accordion';
 
-        this.$accordion = $('<div class="accordion ' + this.options.accordionClass + '" id="' + accordionId +'"></div>');
+        this.$accordion = $('<div></div>').addClass('accordion').addClass(String(this.options.accordionClass)).attr('id', accordionId);
         this.$tabs.after(this.$accordion);
         this.$tabs.addClass(this.options.tabsClass);
         this.getTabContentElement().addClass(this.options.tabsClass);
@@ -203,7 +208,11 @@
             tabSelector = tabSelector && tabSelector.replace(/.*(?=#[^\s]*$)/, ''); //strip for ie7
         }
 
-        var $tabPane = $(tabSelector),
+        // Only accept an id reference ("#id") and look it up with getElementById,
+        // never pass the attribute value to $() where it could be parsed as HTML.
+        var $tabPane = (typeof tabSelector === 'string' && tabSelector.charAt(0) === '#' && tabSelector.length > 1)
+                ? $(document.getElementById(tabSelector.substring(1)))
+                : $(),
             groupId = $tabPane.attr('id') + '-collapse',
             $panel = $(this.options.accordionTemplate($heading, groupId, parentId, active));
         $panel.find('.card-header > .card-title').append(this._tabHeadingToPanelHeading($heading, groupId, parentId, active));
@@ -222,7 +231,8 @@
         return this.each(function () {
             var $this   = $(this);
             var data    = $this.data('bs.tabcollapse');
-            var options = $.extend({}, TabCollapse.DEFAULTS, $this.data(), typeof option === 'object' && option);
+            // Options are intentionally NOT read from data-* attributes: element markup may be user supplied.
+            var options = $.extend({}, TabCollapse.DEFAULTS, typeof option === 'object' && option);
 
             if (!data) $this.data('bs.tabcollapse', new TabCollapse(this, options));
         });

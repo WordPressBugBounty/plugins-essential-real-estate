@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Tags: real estate, agency, agent, realtor, property
 Requires at least: 4.5
 Tested up to: 7.1
-Stable tag: 5.3.9
+Stable tag: 5.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,10 +99,21 @@ Yes! it's always will be free.
 
 == Upgrade Notice ==
 
+= 5.4.0 =
+Security release (stored XSS via the property address in front-end property submissions). Existing content is escaped on output. Clear page/CDN cache after updating.
+
 = 5.3.8 =
 Security release (stored XSS via carousel options in front-end property submissions). Existing content is not changed: check existing properties and admin accounts. Custom carousel navText/dotsData options may be ignored. Clear page/CDN cache after updating.
 
 == Changelog ==
+= 5.4.0 =
+* Security: Fix stored DOM-based Cross-Site Scripting via the property address (property_map_address) submitted from the front-end property form by users with the ere_customer role, reported via Wordfence
+* Security: Property address, country and postal code, custom (additional) fields and additional features are now printed as plain text on the single property page (Address and Overview sections)
+* Security: The bundled bootstrap-tabcollapse script no longer reads its options from data-* attributes (data-accordion-class, data-tabs-class, data-tab-content-selector...). The accordion wrapper and panels are built with jQuery addClass()/attr() instead of concatenated HTML, and tab targets only accept an element id (#id)
+* Note: Existing properties are not modified; stored values are escaped on output. Administrators should check existing properties for injected markup (search the property address, postal code and additional features for "data-tabcollapse" or "onerror") and check the Users list for unknown administrator accounts
+* Note: If you passed tabCollapse options through data-* attributes in a template override, pass them as a JS object instead: $(el).tabCollapse({accordionClass: '...'})
+* Note: Please clear your page cache / CDN cache after updating so visitors load the new bootstrap-tabcollapse.min.js
+
 = 5.3.9 =
 * Security: Fix reflected DOM-based Cross-Site Scripting in the bundled VR View viewer (public/assets/packages/vr-view) via the url and image query parameters, reported via Patchstack. Error messages are now written as plain text and no longer include the requested URL
 * Security: VR View only loads url, image, video, object, preview and audio parameters that are http(s) URLs. Scene label and button text is written as plain text

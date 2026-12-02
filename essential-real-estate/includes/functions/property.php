@@ -304,6 +304,8 @@ function ere_get_single_property_overview($property_id = '')
             }
             $property_field_content = rtrim($property_field_content, ', ');
         }
+        // Values are submitted from the front-end form: treat them as plain text.
+        $property_field_content = is_scalar($property_field_content) ? esc_html($property_field_content) : '';
         if ($field['type'] === 'textarea') {
             $property_field_content = wpautop($property_field_content);
         }
@@ -326,8 +328,8 @@ function ere_get_single_property_overview($property_id = '')
             for ($i = 0; $i < $additional_features; $i++) {
                 if (!empty($additional_feature_title[$i]) && !empty($additional_feature_value[$i])) {
                     $overview[sanitize_title($additional_feature_title[$i])] = array(
-                        'title' => $additional_feature_title[$i],
-                        'content' => '<span>' . $additional_feature_value[$i] . '</span>',
+                        'title' => esc_html($additional_feature_title[$i]),
+                        'content' => '<span>' . esc_html($additional_feature_value[$i]) . '</span>',
                         'priority' => $priority,
                     );
                     $priority += 10;
@@ -834,7 +836,7 @@ function ere_get_single_property_address_data()
         $meta['address'] = array(
             'priority' => 10,
             'label' => esc_html__('Address', 'essential-real-estate'),
-            'content' => $property_address
+            'content' => esc_html($property_address)
         );
     }
 
@@ -844,7 +846,7 @@ function ere_get_single_property_address_data()
         $meta['country'] = array(
             'priority' => 20,
             'label' => esc_html__('Country', 'essential-real-estate'),
-            'content' => $property_country
+            'content' => esc_html($property_country)
         );
     }
 
@@ -881,7 +883,7 @@ function ere_get_single_property_address_data()
         $meta['zip'] = array(
             'priority' => 50,
             'label' => esc_html__('Postal code/ZIP', 'essential-real-estate'),
-            'content' => $property_zip
+            'content' => esc_html($property_zip)
         );
     }
 
