@@ -3,8 +3,8 @@ Contributors: g5theme
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=RC62AS34KU8WY
 Tags: real estate, agency, agent, realtor, property
 Requires at least: 4.5
-Tested up to: 7.1
-Stable tag: 5.4.0
+Tested up to: 7.2
+Stable tag: 5.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,6 +99,9 @@ Yes! it's always will be free.
 
 == Upgrade Notice ==
 
+= 5.4.1 =
+Security release: front-end uploads only accept safe file types, and shortcodes written by front-end users (agent descriptions, properties) no longer run. Check the Media Library for unexpected files and the Users list for unknown admins.
+
 = 5.4.0 =
 Security release (stored XSS via the property address in front-end property submissions). Existing content is escaped on output. Clear page/CDN cache after updating.
 
@@ -106,6 +109,19 @@ Security release (stored XSS via the property address in front-end property subm
 Security release (stored XSS via carousel options in front-end property submissions). Existing content is not changed: check existing properties and admin accounts. Custom carousel navText/dotsData options may be ignored. Clear page/CDN cache after updating.
 
 == Changelog ==
+= 5.4.1 =
+* Security: Fix arbitrary file type upload through the front-end My Profile avatar upload (ere_profile_image_upload_ajax), which allowed a Subscriber to store a file that a browser could render as HTML (Stored XSS), reported via Patchstack
+* Security: The avatar and property image uploads now only accept real images (jpg, jpeg, png, gif, webp); the file content is checked, not only the extension
+* Security: The property attachment upload now enforces the "Attachment file type" setting on the server, limited to a safe list (pdf, txt, doc, docx, xls, xlsx, ppt, pptx, odt, ods, zip, jpg, jpeg, png, gif, webp)
+* Security: The avatar upload requires a logged-in user with the "read" capability (filter: ere_profile_upload_capability)
+* Security: The profile picture saved from My Profile must be an image attachment uploaded by the same user
+* Security: Fix shortcode execution on public agent pages: the description saved from the front-end My Profile page (and the wp-admin profile) was copied to the agent profile and run through do_shortcode(), reported via Patchstack
+* Security: Shortcodes are removed from descriptions and front-end property content written by users without the unfiltered_html capability, when saving and when displaying (ere_description and the_content of agent/property posts they own). Content written by administrators is not changed (filter: ere_user_can_use_shortcodes)
+* Security: [ere_property_map] and other property location data only show published properties, or properties the visitor may read (no pending, draft or private listings, no other post types; filter: ere_property_is_viewable)
+* Tweak: Removed the ineffective numeric-keyed capabilities from the ERE Customer role definition (no change to existing permissions)
+* Note: Administrators should check the Media Library for unexpected non-image files (e.g. .3gp, .mp4) uploaded by subscribers, and check the Users list for unknown administrator accounts
+* Note: Attachment file types outside the safe list (e.g. rar, csv, mp4) set in "Attachment file type" are no longer accepted
+
 = 5.4.0 =
 * Security: Fix stored DOM-based Cross-Site Scripting via the property address (property_map_address) submitted from the front-end property form by users with the ere_customer role, reported via Wordfence
 * Security: Property address, country and postal code, custom (additional) fields and additional features are now printed as plain text on the single property page (Address and Overview sections)

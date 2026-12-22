@@ -306,6 +306,9 @@ if (!class_exists('Essential_Real_Estate')) {
 	        add_filter( 'ere_description', 'shortcode_unautop' );
 	        add_filter( 'ere_description', 'prepend_attachment' );
 	        add_filter( 'ere_description', 'do_shortcode', 11 ); // After wpautop().
+	        // Shortcodes written by users who may not run them (front-end agents / properties) are removed before do_shortcode().
+	        add_filter( 'ere_description', 'ere_strip_untrusted_post_shortcodes', 9 );
+	        add_filter( 'the_content', 'ere_strip_untrusted_post_shortcodes', 9 );
 
 	        add_filter('gsf_save_metabox_meta_field_keys', array($plugin_admin, 'gsf_save_metabox_meta_field_keys'), 10, 3);
         }

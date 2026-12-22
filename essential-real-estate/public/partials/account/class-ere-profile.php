@@ -36,9 +36,23 @@ if (!class_exists('ERE_Profile')) {
                 wp_die();
             }
 
-            $submitted_file = $_FILES['ere_upload_file'];
+            // Capability check: logged-in users only (filterable, e.g. to 'upload_files')
+            $upload_capability = apply_filters('ere_profile_upload_capability', 'read');
+            if (!is_user_logged_in() || !current_user_can($upload_capability)) {
+                $ajax_response = array('success' => false, 'reason' => esc_html__('You are not allowed to upload files.', 'essential-real-estate'));
+                echo wp_json_encode($ajax_response);
+                wp_die();
+            }
 
-            $uploaded_image = wp_handle_upload($submitted_file, array('test_form' => false));
+            $submitted_file = isset($_FILES['ere_upload_file']) ? $_FILES['ere_upload_file'] : null;
+
+            // Only real images (jpg, png, gif, webp) are accepted
+            $uploaded_image = ere_handle_safe_upload($submitted_file, 'image');
+            if (is_wp_error($uploaded_image)) {
+                $ajax_response = array('success' => false, 'reason' => $uploaded_image->get_error_message());
+                echo wp_json_encode($ajax_response);
+                wp_die();
+            }
 
             if (isset($uploaded_image['file'])) {
                 $file_name = basename($submitted_file['name']);
@@ -231,17 +245,31 @@ if (!class_exists('ERE_Profile')) {
 
 
             // Update Profile Picture
-	        $profile_pic_id = isset($_POST['profile_pic']) ? ere_clean(wp_unslash($_POST['profile_pic'])) : '';
+	        $profile_pic_id = isset($_POST['profile_pic']) ? absint(wp_unslash($_POST['profile_pic'])) : 0;
             if (!empty($profile_pic_id)) {
-                $profile_pic = wp_get_attachment_url($profile_pic_id);
-                update_user_meta($user_id, ERE_METABOX_PREFIX . 'author_custom_picture', $profile_pic);
-                update_user_meta($user_id, ERE_METABOX_PREFIX . 'author_picture_id', $profile_pic_id);
+                // Only accept an image attachment the user uploaded (or the picture already set on the profile)
+                $current_pic_id = absint(get_user_meta($user_id, ERE_METABOX_PREFIX . 'author_picture_id', true));
+                $profile_pic_post = get_post($profile_pic_id);
+                $is_valid_pic = $profile_pic_post
+                    && ($profile_pic_post->post_type === 'attachment')
+                    && wp_attachment_is_image($profile_pic_id)
+                    && (($profile_pic_id === $current_pic_id)
+                        || ((int)$profile_pic_post->post_author === (int)$user_id)
+                        || current_user_can('edit_post', $profile_pic_id));
+                if ($is_valid_pic) {
+                    $profile_pic = wp_get_attachment_url($profile_pic_id);
+                    update_user_meta($user_id, ERE_METABOX_PREFIX . 'author_custom_picture', $profile_pic);
+                    update_user_meta($user_id, ERE_METABOX_PREFIX . 'author_picture_id', $profile_pic_id);
+                } else {
+                    // Invalid picture id: keep the current picture (also used for the agent thumbnail below)
+                    $profile_pic_id = $current_pic_id;
+                }
             } else {
                 delete_user_meta($user_id, ERE_METABOX_PREFIX . 'author_custom_picture');
                 delete_user_meta($user_id, ERE_METABOX_PREFIX . 'author_picture_id');
             }
             // Update About
-	        $user_des = isset($_POST['user_des']) ? sanitize_textarea_field(wp_unslash($_POST['user_des'])) : '';
+	        $user_des = isset($_POST['user_des']) ? ere_strip_user_shortcodes(sanitize_textarea_field(wp_unslash($_POST['user_des']))) : '';
 	        wp_update_user(array('ID' => $user_id, 'description' => $user_des));
 
             // Update website
@@ -346,7 +374,7 @@ if (!class_exists('ERE_Profile')) {
 	        $full_name = $user->user_login;
 	        $agent_firstname = $user->first_name;
 	        $agent_lastname = $user->last_name;
-	        $agent_description = $user->description;
+	        $agent_description = ere_strip_user_shortcodes((string)$user->description, $user_id);
 	        if (!empty($agent_firstname) || !empty($agent_lastname)) {
 		        $full_name = $agent_firstname . ' ' . $agent_lastname;
 	        }
@@ -412,7 +440,10 @@ if (!class_exists('ERE_Profile')) {
 		        update_post_meta($agent_id, ERE_METABOX_PREFIX . 'agent_youtube_url', $agent_youtube_url);
 		        update_post_meta($agent_id, ERE_METABOX_PREFIX . 'agent_vimeo_url', $agent_vimeo_url);
 		        update_post_meta($agent_id, ERE_METABOX_PREFIX . 'agent_website_url', $agent_website_url);
-		        update_post_meta($agent_id, '_thumbnail_id', $author_picture_id);
+		        $author_picture_id = absint($author_picture_id);
+		        if ($author_picture_id && wp_attachment_is_image($author_picture_id)) {
+			        update_post_meta($agent_id, '_thumbnail_id', $author_picture_id);
+		        }
 		        if ($auto_approved_agent != 1) {
 			        $ajax_response = array('success' => true, 'message' => esc_html__('You have successfully registered and is pending approval by an admin!', 'essential-real-estate'));
 		        } else {
@@ -877,7 +908,7 @@ if (!class_exists('ERE_Profile')) {
                     $author_office_address = isset($_POST[ERE_METABOX_PREFIX . 'author_office_address']) ? ere_clean(wp_unslash($_POST[ERE_METABOX_PREFIX . 'author_office_address'])) : '';
                     $author_office_number = isset($_POST[ERE_METABOX_PREFIX . 'author_office_number']) ? ere_clean(wp_unslash($_POST[ERE_METABOX_PREFIX . 'author_office_number'])) : '';
                     $author_licenses = isset($_POST[ERE_METABOX_PREFIX . 'author_licenses']) ? ere_clean(wp_unslash($_POST[ERE_METABOX_PREFIX . 'author_licenses'])) : '';
-                    $description = isset($_POST['description']) ? sanitize_textarea_field(wp_unslash($_POST['description'])) : '';
+                    $description = isset($_POST['description']) ? ere_strip_user_shortcodes(sanitize_textarea_field(wp_unslash($_POST['description'])), $user_id) : '';
                     // Users changing their own email must confirm it first (WordPress core); keep the current one until then.
                     $user_data = get_userdata($user_id);
                     if (current_user_can('edit_users')) {

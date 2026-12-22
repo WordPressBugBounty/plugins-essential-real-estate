@@ -237,9 +237,15 @@ if (!class_exists('ERE_Property')) {
                 wp_die();
             }
 
-            $submitted_file = $_FILES['property_upload_file'];
+            $submitted_file = isset($_FILES['property_upload_file']) ? $_FILES['property_upload_file'] : null;
 
-            $uploaded_image = wp_handle_upload($submitted_file, array('test_form' => false));
+            // Only real images (jpg, png, gif, webp) are accepted
+            $uploaded_image = ere_handle_safe_upload($submitted_file, 'image');
+            if (is_wp_error($uploaded_image)) {
+                $ajax_response = array('success' => false, 'reason' => $uploaded_image->get_error_message());
+                echo wp_json_encode($ajax_response);
+                wp_die();
+            }
 
             if (isset($uploaded_image['file'])) {
                 $file_name = basename($submitted_file['name']);
@@ -304,8 +310,15 @@ if (!class_exists('ERE_Property')) {
                 wp_die();
             }
 
-            $submitted_file = $_FILES['property_upload_file'];
-            $uploaded_image = wp_handle_upload($submitted_file, array('test_form' => false));
+            $submitted_file = isset($_FILES['property_upload_file']) ? $_FILES['property_upload_file'] : null;
+
+            // Only the "attachment_file_type" types that are also on the safe list are accepted
+            $uploaded_image = ere_handle_safe_upload($submitted_file, 'attachment');
+            if (is_wp_error($uploaded_image)) {
+                $ajax_response = array('success' => false, 'reason' => $uploaded_image->get_error_message());
+                echo wp_json_encode($ajax_response);
+                wp_die();
+            }
 
             if (isset($uploaded_image['file'])) {
                 $file_name = basename($submitted_file['name']);

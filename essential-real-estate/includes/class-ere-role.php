@@ -22,21 +22,10 @@ if (!class_exists('ERE_Role')) {
 				$wp_roles = new WP_Roles();
 			}
 
-			$ere_customer_capability_type = 'property';
-			// Customer role
+			// Customer role: only "read". Front-end property actions are checked by ere_is_cap_customer().
+			// (The numeric-keyed property capabilities listed here before were never granted by WordPress.)
 			add_role( 'ere_customer', esc_html__( 'ERE Customer', 'essential-real-estate' ), array(
-				'read' 					=> true,
-				// Property
-				"edit_{$ere_customer_capability_type}",
-				"read_{$ere_customer_capability_type}",
-				"delete_{$ere_customer_capability_type}",
-				"edit_{$ere_customer_capability_type}s",
-				"read_private_{$ere_customer_capability_type}s",
-				"delete_{$ere_customer_capability_type}s",
-				"delete_private_{$ere_customer_capability_type}s",
-				"delete_published_{$ere_customer_capability_type}s",
-				"edit_private_{$ere_customer_capability_type}s",
-				"edit_published_{$ere_customer_capability_type}s",
+				'read' => true,
 			));
 
 			$capabilities = self::get_core_capabilities();

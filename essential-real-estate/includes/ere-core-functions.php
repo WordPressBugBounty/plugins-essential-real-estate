@@ -1708,6 +1708,8 @@ if ( ! function_exists( 'ere_kses_user_content' ) ) {
 			return '';
 		}
 		$content = wp_kses( (string) $content, ere_user_content_allowed_html() );
+		// Front-end users may not run shortcodes (since 5.4.1)
+		$content = ere_strip_user_shortcodes( $content );
 
 		return ere_strip_reserved_classes( $content );
 	}
@@ -1961,4 +1963,261 @@ function ere_is_rtl()
 {
     $enable_rtl_mode = ere_get_option('enable_rtl_mode', 0);
     return is_rtl() || ($enable_rtl_mode == 1) || isset($_GET['RTL']);
+}
+
+if (!function_exists('ere_get_allowed_image_mimes')) {
+	/**
+	 * Image types accepted by the front-end upload handlers (avatar, property gallery).
+	 * @return array
+	 */
+	function ere_get_allowed_image_mimes()
+	{
+		return array(
+			'jpg|jpeg|jpe' => 'image/jpeg',
+			'png'          => 'image/png',
+			'gif'          => 'image/gif',
+			'webp'         => 'image/webp',
+		);
+	}
+}
+
+if (!function_exists('ere_get_allowed_attachment_mimes')) {
+	/**
+	 * File types accepted by the front-end property attachment upload.
+	 * The "attachment_file_type" option is intersected with a fixed safe list and with
+	 * the types WordPress allows the current user, so unsafe types (svg, html, media...) are never accepted.
+	 * @return array extension => mime type
+	 */
+	function ere_get_allowed_attachment_mimes()
+	{
+		$safe_exts = array('pdf', 'txt', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'zip', 'jpg', 'jpeg', 'png', 'gif', 'webp');
+		$option = ere_get_option('attachment_file_type', 'pdf,txt,doc,docx');
+		$exts = array_filter(array_map('trim', explode(',', strtolower((string)$option))));
+		$exts = array_intersect($exts, $safe_exts);
+
+		$wp_mimes = get_allowed_mime_types();
+		$mimes = array();
+		foreach ($exts as $ext) {
+			foreach ($wp_mimes as $ext_pattern => $mime) {
+				if (in_array($ext, explode('|', $ext_pattern), true)) {
+					$mimes[$ext] = $mime;
+					break;
+				}
+			}
+		}
+		return apply_filters('ere_allowed_attachment_mimes', $mimes);
+	}
+}
+
+if (!function_exists('ere_handle_safe_upload')) {
+	/**
+	 * Store a front-end upload after checking its extension and its real content type.
+	 * @param array $file an entry of $_FILES
+	 * @param string $type 'image' or 'attachment'
+	 * @return array|WP_Error the wp_handle_upload() result
+	 */
+	function ere_handle_safe_upload($file, $type = 'image')
+	{
+		if (empty($file) || !is_array($file) || !isset($file['tmp_name'], $file['name']) || !empty($file['error'])) {
+			return new WP_Error('ere_upload', esc_html__('Invalid file.', 'essential-real-estate'));
+		}
+
+		if (!function_exists('wp_handle_upload')) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		$mimes = ($type === 'image') ? ere_get_allowed_image_mimes() : ere_get_allowed_attachment_mimes();
+		if (empty($mimes)) {
+			return new WP_Error('ere_upload', esc_html__('File type is not allowed.', 'essential-real-estate'));
+		}
+
+		$check = wp_check_filetype_and_ext($file['tmp_name'], $file['name'], $mimes);
+		if (empty($check['ext']) || empty($check['type'])) {
+			return new WP_Error('ere_upload', esc_html__('File type is not allowed.', 'essential-real-estate'));
+		}
+
+		// Images: the bytes must really be one of the allowed image types.
+		$image_mimes = ere_get_allowed_image_mimes();
+		if (($type === 'image') || in_array($check['type'], $image_mimes, true)) {
+			$real_mime = wp_get_image_mime($file['tmp_name']);
+			if (!$real_mime || !in_array($real_mime, $image_mimes, true)) {
+				return new WP_Error('ere_upload', esc_html__('File is not a valid image.', 'essential-real-estate'));
+			}
+		}
+
+		// Other files: the first bytes must match the type, and must never look like HTML / SVG / XML
+		if (!ere_upload_content_matches_ext($file['tmp_name'], $check['ext'])) {
+			return new WP_Error('ere_upload', esc_html__('File content does not match its type.', 'essential-real-estate'));
+		}
+
+		$result = wp_handle_upload($file, array('test_form' => false, 'mimes' => $mimes));
+		if (!is_array($result) || isset($result['error']) || empty($result['file'])) {
+			$message = (is_array($result) && isset($result['error'])) ? $result['error'] : esc_html__('Upload failed.', 'essential-real-estate');
+			return new WP_Error('ere_upload', $message);
+		}
+		return $result;
+	}
+}
+
+if (!function_exists('ere_upload_content_matches_ext')) {
+	/**
+	 * Check the first bytes of an uploaded file against its extension, and refuse content
+	 * a browser could sniff as HTML, SVG or XML.
+	 * @param string $tmp_name
+	 * @param string $ext
+	 * @return bool
+	 */
+	function ere_upload_content_matches_ext($tmp_name, $ext)
+	{
+		$handle = @fopen($tmp_name, 'rb');
+		if (!$handle) {
+			return false;
+		}
+		$head = (string)fread($handle, 1024);
+		fclose($handle);
+		if ($head === '') {
+			return false;
+		}
+
+		$ext = strtolower($ext);
+		$magic = array(
+			'pdf'  => array('%PDF-'),
+			'docx' => array("PK\x03\x04"),
+			'xlsx' => array("PK\x03\x04"),
+			'pptx' => array("PK\x03\x04"),
+			'odt'  => array("PK\x03\x04"),
+			'ods'  => array("PK\x03\x04"),
+			'zip'  => array("PK\x03\x04", "PK\x05\x06"),
+			'doc'  => array("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"),
+			'xls'  => array("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"),
+			'ppt'  => array("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"),
+		);
+		if (isset($magic[$ext])) {
+			$ok = false;
+			foreach ($magic[$ext] as $signature) {
+				if (strncmp($head, $signature, strlen($signature)) === 0) {
+					$ok = true;
+					break;
+				}
+			}
+			if (!$ok) {
+				return false;
+			}
+		}
+
+		// Binary formats with a valid signature above cannot start with markup; check the rest (txt, images...)
+		if (!isset($magic[$ext])) {
+			$start = ltrim(preg_replace('/^\xEF\xBB\xBF/', '', $head));
+			if (preg_match('/^<(?:!doctype|html|head|body|script|iframe|svg|\?xml|!--|title|style|div|a[\s>]|p[\s>]|b[\s>]|br|h1|font|table|img|object|embed)/i', $start)) {
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
+if (!function_exists('ere_user_can_use_shortcodes')) {
+	/**
+	 * Whether content written by a user may run shortcodes.
+	 * Trusted: users with unfiltered_html, or manage_options (site administrators on multisite).
+	 * @param int|null $user_id null = current user
+	 * @return bool
+	 */
+	function ere_user_can_use_shortcodes($user_id = null)
+	{
+		if ($user_id === null) {
+			$can = current_user_can('unfiltered_html') || current_user_can('manage_options');
+		} else {
+			$user_id = absint($user_id);
+			$can = $user_id > 0 && (user_can($user_id, 'unfiltered_html') || user_can($user_id, 'manage_options'));
+		}
+		return (bool)apply_filters('ere_user_can_use_shortcodes', $can, $user_id);
+	}
+}
+
+if (!function_exists('ere_strip_user_shortcodes')) {
+	/**
+	 * Remove shortcodes from text written by a user who may not run shortcodes.
+	 * @param string $text
+	 * @param int|null $user_id null = current user
+	 * @return string
+	 */
+	function ere_strip_user_shortcodes($text, $user_id = null)
+	{
+		if (!is_string($text) || ($text === '') || (strpos($text, '[') === false)) {
+			return $text;
+		}
+		if (ere_user_can_use_shortcodes($user_id)) {
+			return $text;
+		}
+		return strip_shortcodes($text);
+	}
+}
+
+if (!function_exists('ere_get_content_owner_id')) {
+	/**
+	 * The user who controls the text of an agent or property post (agent: the linked user, else the author).
+	 * @param int|WP_Post $post
+	 * @return int 0 when the post is not an agent or a property
+	 */
+	function ere_get_content_owner_id($post)
+	{
+		$post = get_post($post);
+		if (!$post || !in_array($post->post_type, array('agent', 'property'), true)) {
+			return 0;
+		}
+		if ($post->post_type === 'agent') {
+			$agent_user_id = absint(get_post_meta($post->ID, ERE_METABOX_PREFIX . 'agent_user_id', true));
+			if ($agent_user_id > 0) {
+				return $agent_user_id;
+			}
+		}
+		return absint($post->post_author);
+	}
+}
+
+if (!function_exists('ere_strip_untrusted_post_shortcodes')) {
+	/**
+	 * Filter callback (ere_description, the_content): remove shortcodes from the text of the current
+	 * agent / property post when its owner may not run shortcodes. Runs before do_shortcode (priority 11).
+	 * @param string $content
+	 * @return string
+	 */
+	function ere_strip_untrusted_post_shortcodes($content)
+	{
+		if (!is_string($content) || (strpos($content, '[') === false)) {
+			return $content;
+		}
+		$post = get_post();
+		if (!$post) {
+			return $content;
+		}
+		$owner_id = ere_get_content_owner_id($post);
+		if ($owner_id === 0 && !in_array($post->post_type, array('agent', 'property'), true)) {
+			return $content;
+		}
+		if (ere_user_can_use_shortcodes($owner_id)) {
+			return $content;
+		}
+		return strip_shortcodes($content);
+	}
+}
+
+if (!function_exists('ere_property_is_viewable')) {
+	/**
+	 * Whether the current visitor may see a property's data (shortcodes, maps...).
+	 * @param int|WP_Post $property
+	 * @return bool
+	 */
+	function ere_property_is_viewable($property)
+	{
+		$property = get_post($property);
+		if (!$property || ($property->post_type !== 'property')) {
+			return false;
+		}
+		$viewable = ($property->post_status === 'publish')
+			|| current_user_can('read_post', $property->ID)
+			|| (is_singular('property') && ((int)get_queried_object_id() === (int)$property->ID));
+		return (bool)apply_filters('ere_property_is_viewable', $viewable, $property);
+	}
 }

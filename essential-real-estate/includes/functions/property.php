@@ -945,6 +945,10 @@ function ere_property_get_location_data($property_id)
     if (!is_a($property, 'WP_Post')) {
         return false;
     }
+    // Only properties the visitor may see (no pending / draft / private listings, no other post types)
+    if (!ere_property_is_viewable($property)) {
+        return false;
+    }
     $position = ere_property_get_map_position($property->ID);
     if ($position === false) {
         return false;

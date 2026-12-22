@@ -25,6 +25,9 @@ $location_args = array(
 );
 if ($map_style == 'property') {
     $location_args = ere_property_get_location_data($property_id);
+    if ($location_args === false) {
+        return;
+    }
     $location_args['marker_type'] = 'simple';
 }
 
