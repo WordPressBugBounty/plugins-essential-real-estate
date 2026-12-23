@@ -19,6 +19,8 @@ if (isset($extra_class)) {
 $wrapper_class = join(' ', $wrapper_classes);
 $page_permalink = get_permalink();
 $page_title = get_the_title();
+// Plain text, URL-encoded once for every share link (since 5.4.2).
+$share_title = rawurlencode( html_entity_decode( wp_strip_all_tags( $page_title ), ENT_QUOTES, get_bloginfo( 'charset' ) ) );
 ?>
 <div class="<?php echo esc_attr($wrapper_class)?>">
     <i class="fa fa-share-alt" aria-hidden="true"></i>
@@ -37,28 +39,28 @@ $page_title = get_the_title();
                     $title = esc_html__('Facebook', 'essential-real-estate');
                     break;
                 case 'twitter':
-                    $link  = "https://twitter.com/share?text=" . $page_title . "&url=" . urlencode($page_permalink);
+                    $link  = "https://twitter.com/share?text=" . $share_title . "&url=" . urlencode($page_permalink);
                     $icon = 'fa-brands fa-x-twitter';
                     $title = esc_html__('Twitter', 'essential-real-estate');
                     break;
                 case 'linkedin':
-                    $link = "http://www.linkedin.com/shareArticle?mini=true&url=" . urlencode($page_permalink) . "&title=" . $page_title;
+                    $link = "http://www.linkedin.com/shareArticle?mini=true&url=" . urlencode($page_permalink) . "&title=" . $share_title;
                     $icon = 'fa fa-linkedin';
                     $title = esc_html__('LinkedIn', 'essential-real-estate');
                     break;
                 case 'tumblr':
-                    $link = "http://www.tumblr.com/share/link?url=" . urlencode($page_permalink) . "&name=" . $page_title;
+                    $link = "http://www.tumblr.com/share/link?url=" . urlencode($page_permalink) . "&name=" . $share_title;
                     $icon = 'fa fa-tumblr';
                     $title = esc_html__('Tumblr', 'essential-real-estate');
                     break;
                 case 'pinterest':
                     $_img_src = wp_get_attachment_image_src( get_post_thumbnail_id(), 'full' );
-                    $link = "http://pinterest.com/pin/create/button/?url=" . urlencode($page_permalink) . '&media=' . (($_img_src === false) ? '' :  $_img_src[0]) . "&description=" . $page_title;
+                    $link = "http://pinterest.com/pin/create/button/?url=" . urlencode($page_permalink) . '&media=' . (($_img_src === false) ? '' : rawurlencode($_img_src[0])) . "&description=" . $share_title;
                     $icon = 'fa fa-pinterest';
                     $title = esc_html__('Pinterest', 'essential-real-estate');
                     break;
                 case 'whatsup':
-                    $link  = "https://api.whatsapp.com/send?text=" . esc_attr( $page_title . "  \n\n" . esc_url( $page_permalink ) );
+                    $link  = "https://api.whatsapp.com/send?text=" . $share_title . rawurlencode( "  \n\n" . $page_permalink );
                     $icon = 'fa fa-whatsapp';
                     $title = esc_html__('Whats App', 'essential-real-estate');
                     $attributes[] = 'target="_blank"';
@@ -72,7 +74,7 @@ $page_title = get_the_title();
                 'title' => $title
             ));
 
-            $attributes[] = sprintf( 'href="%s"', $args['link'] );
+            $attributes[] = sprintf( 'href="%s"', esc_url( $args['link'] ) );
             $attributes[] = sprintf( 'title="%s"', esc_attr($args['title']));
             $attributes[] = 'rel="nofollow"';
             $attributes[] = 'data-delay="1"';

@@ -1,5 +1,10 @@
 Essential Real Estate - Full changelog
 
+= 5.4.2 =
+* Security: Fix stored XSS through the property title in the social share links (Twitter, LinkedIn, Tumblr, Pinterest) on single property pages, reported via Patchstack. Share links are now URL-encoded and escaped on output
+* Security: Shortcodes are removed from property titles submitted from the front end by users without the unfiltered_html capability
+* Fix: Property titles containing &, # or spaces are now shared correctly
+
 = 5.4.1 =
 * Security: Fix arbitrary file type upload through the front-end My Profile avatar upload (ere_profile_image_upload_ajax), which allowed a Subscriber to store a file that a browser could render as HTML (Stored XSS), reported via Patchstack
 * Security: The avatar and property image uploads now only accept real images (jpg, jpeg, png, gif, webp); the file content is checked, not only the extension

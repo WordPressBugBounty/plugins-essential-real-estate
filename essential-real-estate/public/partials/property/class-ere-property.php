@@ -386,7 +386,8 @@ if (!class_exists('ERE_Property')) {
 	        $package_num_properties = 0;
 
             if (isset($_POST['property_title'])) {
-                $new_property['post_title'] = ere_clean(wp_unslash($_POST['property_title']));
+                // Front-end users may not run shortcodes in the title (since 5.4.2).
+                $new_property['post_title'] = ere_strip_user_shortcodes(ere_clean(wp_unslash($_POST['property_title'])));
             }
 
             if (isset($_POST['property_des'])) {

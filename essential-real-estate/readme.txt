@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Tags: real estate, agency, agent, realtor, property
 Requires at least: 4.5
 Tested up to: 7.2
-Stable tag: 5.4.1
+Stable tag: 5.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,6 +99,9 @@ Yes! it's always will be free.
 
 == Upgrade Notice ==
 
+= 5.4.2 =
+Security release: fixes stored XSS through the property title in the social share links. Clear page/CDN cache after updating.
+
 = 5.4.1 =
 Security release: front-end uploads only accept safe file types, and shortcodes written by front-end users (agent descriptions, properties) no longer run. Check the Media Library for unexpected files and the Users list for unknown admins.
 
@@ -109,6 +112,11 @@ Security release (stored XSS via the property address in front-end property subm
 Security release (stored XSS via carousel options in front-end property submissions). Existing content is not changed: check existing properties and admin accounts. Custom carousel navText/dotsData options may be ignored. Clear page/CDN cache after updating.
 
 == Changelog ==
+= 5.4.2 =
+* Security: Fix stored XSS through the property title in the social share links (Twitter, LinkedIn, Tumblr, Pinterest) on single property pages, reported via Patchstack. Share links are now URL-encoded and escaped on output
+* Security: Shortcodes are removed from property titles submitted from the front end by users without the unfiltered_html capability
+* Fix: Property titles containing &, # or spaces are now shared correctly
+
 = 5.4.1 =
 * Security: Fix arbitrary file type upload through the front-end My Profile avatar upload (ere_profile_image_upload_ajax), which allowed a Subscriber to store a file that a browser could render as HTML (Stored XSS), reported via Patchstack
 * Security: The avatar and property image uploads now only accept real images (jpg, jpeg, png, gif, webp); the file content is checked, not only the extension
